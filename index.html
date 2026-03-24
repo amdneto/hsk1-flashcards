@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HSK 1 Flash Cards</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f0f2f5; min-height: 100vh; display: flex; flex-direction: column; align-items: center; color: #1a1a2e; }
+
+  .header { text-align: center; padding: 24px 16px 8px; }
+  .header h1 { font-size: 1.6rem; font-weight: 700; color: #1a1a2e; }
+  .header p { font-size: 0.9rem; color: #666; margin-top: 4px; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 12px 16px; max-width: 640px; }
+  .controls select, .controls button { padding: 8px 14px; border-radius: 8px; border: 1px solid #d0d5dd; font-size: 0.85rem; background: #fff; cursor: pointer; transition: all 0.15s; }
+  .controls button:hover { background: #e8eaed; }
+  .controls button.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+  .mode-toggle { display: flex; gap: 4px; justify-content: center; padding: 4px 16px 8px; }
+  .mode-btn { padding: 8px 20px; border-radius: 20px; border: 1.5px solid #d0d5dd; font-size: 0.85rem; font-weight: 500; background: #fff; cursor: pointer; transition: all 0.15s; }
+  .mode-btn.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+  .direction-toggle { display: flex; gap: 6px; justify-content: center; padding: 0 16px 12px; }
+  .dir-btn { padding: 6px 16px; border-radius: 20px; border: 1.5px solid #d0d5dd; font-size: 0.8rem; background: #fff; cursor: pointer; transition: all 0.15s; }
+  .dir-btn.active { background: #e63946; color: #fff; border-color: #e63946; }
+
+  .progress-bar { width: 100%; max-width: 500px; height: 6px; background: #e0e0e0; border-radius: 3px; margin: 0 16px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #e63946, #ff6b6b); border-radius: 3px; transition: width 0.3s; }
+  .progress-text { font-size: 0.8rem; color: #666; margin-top: 4px; text-align: center; }
+
+  /* Flash card styles */
+  .card-container { perspective: 1000px; margin: 20px 16px; width: 100%; max-width: 420px; height: 320px; cursor: pointer; }
+  .card { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.5s; border-radius: 20px; }
+  .card.flipped { transform: rotateY(180deg); }
+
+  .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+  .card-front { background: #fff; }
+  .card-back { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; transform: rotateY(180deg); }
+
+  .card-category { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.5; position: absolute; top: 18px; }
+  .card-front .hanzi { font-size: 5rem; font-weight: 300; line-height: 1.1; }
+  .card-front .english-front { font-size: 1.8rem; font-weight: 600; }
+  .card-front .hint { font-size: 0.85rem; color: #999; margin-top: 8px; }
+
+  .card-back .hanzi-back { font-size: 3.5rem; margin-bottom: 8px; }
+  .card-back .pinyin { font-size: 1.4rem; color: #ff6b6b; margin-bottom: 6px; }
+  .card-back .meaning { font-size: 1.2rem; opacity: 0.9; }
+
+  .nav { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+  .nav button { width: 52px; height: 52px; border-radius: 50%; border: none; font-size: 1.3rem; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; }
+  .nav .prev, .nav .next { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .nav .prev:hover, .nav .next:hover { transform: scale(1.08); }
+  .nav .know { background: #2ecc71; color: #fff; }
+  .nav .dunno { background: #e63946; color: #fff; }
+  .nav .know:hover, .nav .dunno:hover { transform: scale(1.08); }
+
+  .score { display: flex; gap: 24px; margin-top: 12px; font-size: 0.85rem; color: #555; }
+  .score span { display: flex; align-items: center; gap: 4px; }
+  .dot-green { width: 10px; height: 10px; background: #2ecc71; border-radius: 50%; display: inline-block; }
+  .dot-red { width: 10px; height: 10px; background: #e63946; border-radius: 50%; display: inline-block; }
+
+  .keyboard-hint { font-size: 0.75rem; color: #aaa; margin-top: 16px; margin-bottom: 24px; text-align: center; line-height: 1.6; }
+
+  .done-screen { text-align: center; padding: 40px; }
+  .done-screen h2 { font-size: 1.8rem; margin-bottom: 12px; }
+  .done-screen .stats { font-size: 1.1rem; color: #555; margin-bottom: 20px; }
+  .done-screen button { padding: 12px 28px; border-radius: 10px; border: none; background: #e63946; color: #fff; font-size: 1rem; cursor: pointer; }
+  .done-screen button:hover { background: #c1121f; }
+
+  /* Typing mode styles */
+  .type-area { width: 100%; max-width: 420px; margin: 20px 16px; }
+  .type-card { background: #fff; border-radius: 20px; padding: 32px 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); text-align: center; }
+  .type-card .type-category { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: #999; margin-bottom: 12px; }
+  .type-card .type-prompt { font-size: 4rem; font-weight: 300; margin-bottom: 4px; }
+  .type-card .type-prompt-en { font-size: 1.8rem; font-weight: 600; margin-bottom: 4px; }
+  .type-card .type-sub { font-size: 0.9rem; color: #999; margin-bottom: 20px; }
+
+  .type-input-wrap { position: relative; margin-bottom: 16px; }
+  .type-input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 2px solid #e0e0e0; font-size: 1.1rem; text-align: center; outline: none; transition: border-color 0.2s; background: #fafafa; }
+  .type-input:focus { border-color: #1a1a2e; background: #fff; }
+  .type-input.correct { border-color: #2ecc71; background: #f0faf4; }
+  .type-input.incorrect { border-color: #e63946; background: #fef2f2; }
+
+  .type-check-btn { padding: 12px 32px; border-radius: 12px; border: none; background: #1a1a2e; color: #fff; font-size: 1rem; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .type-check-btn:hover { background: #2a2a4e; transform: scale(1.02); }
+  .type-check-btn:disabled { background: #ccc; cursor: default; transform: none; }
+
+  .type-feedback { margin-top: 16px; padding: 16px; border-radius: 12px; display: none; }
+  .type-feedback.show { display: block; }
+  .type-feedback.correct { background: #f0faf4; border: 1px solid #b8e6c8; }
+  .type-feedback.incorrect { background: #fef2f2; border: 1px solid #f5c6c6; }
+  .type-feedback .fb-icon { font-size: 1.5rem; margin-bottom: 4px; }
+  .type-feedback .fb-answer { font-size: 1.1rem; margin-top: 6px; }
+  .type-feedback .fb-answer .fb-hanzi { font-size: 1.8rem; }
+  .type-feedback .fb-answer .fb-pinyin { color: #e63946; }
+  .type-feedback .fb-answer .fb-en { color: #555; }
+
+  .type-nav { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+  .type-nav button { padding: 10px 24px; border-radius: 10px; border: 1px solid #d0d5dd; background: #fff; font-size: 0.9rem; cursor: pointer; transition: all 0.15s; }
+  .type-nav button:hover { background: #f0f2f5; }
+  .type-nav button.primary { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  .type-nav button.primary:hover { background: #2a2a4e; }
+
+  .streak-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 0.85rem; color: #555; }
+  .streak-bar .streak-fire { font-size: 1.1rem; }
+
+  @media (max-width: 480px) {
+    .card-container { height: 280px; }
+    .card-front .hanzi { font-size: 4rem; }
+    .card-front .english-front { font-size: 1.4rem; }
+    .type-card .type-prompt { font-size: 3rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>HSK 1 Flash Cards</h1>
+  <p>150 vocabulary words organised by category</p>
+</div>
+
+<div class="mode-toggle">
+  <button class="mode-btn active" data-mode="flip" onclick="setMode('flip')">Flip Cards</button>
+  <button class="mode-btn" data-mode="type" onclick="setMode('type')">Type Practice</button>
+</div>
+
+<div class="controls">
+  <select id="categorySelect"><option value="all">All Categories</option></select>
+  <button id="shuffleBtn" onclick="shuffleDeck()">Shuffle</button>
+  <button id="resetBtn" onclick="resetDeck()">Reset</button>
+</div>
+
+<div class="direction-toggle">
+  <button class="dir-btn active" data-dir="zh" onclick="setDirection('zh')">Chinese → English</button>
+  <button class="dir-btn" data-dir="en" onclick="setDirection('en')">English → Chinese</button>
+</div>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<div class="progress-text" id="progressText">1 / 150</div>
+
+<!-- FLIP MODE -->
+<div id="flipMode">
+  <div class="card-container" id="cardContainer" onclick="flipCard()">
+    <div class="card" id="card">
+      <div class="card-face card-front" id="frontFace"></div>
+      <div class="card-face card-back" id="backFace"></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="dunno" onclick="markCard(false)" title="Don't know (←)">✗</button>
+    <button class="prev" onclick="prevCard()" title="Previous (↑)">‹</button>
+    <button class="next" onclick="nextCard()" title="Next (↓)">›</button>
+    <button class="know" onclick="markCard(true)" title="Know it (→)">✓</button>
+  </div>
+</div>
+
+<!-- TYPE MODE -->
+<div id="typeMode" style="display:none">
+  <div class="type-area">
+    <div class="type-card">
+      <div class="type-category" id="typeCat"></div>
+      <div id="typePrompt"></div>
+      <div class="type-sub" id="typeSub"></div>
+
+      <div class="type-input-wrap">
+        <input type="text" class="type-input" id="typeInput" placeholder="Type your answer..." autocomplete="off" spellcheck="false">
+      </div>
+
+      <button class="type-check-btn" id="typeCheckBtn" onclick="checkTyping()">Check</button>
+
+      <div class="type-feedback" id="typeFeedback">
+        <div class="fb-icon" id="fbIcon"></div>
+        <div class="fb-answer" id="fbAnswer"></div>
+      </div>
+    </div>
+
+    <div class="type-nav">
+      <button onclick="prevCard()">← Previous</button>
+      <button onclick="skipTyping()">Skip</button>
+      <button class="primary" id="typeNextBtn" onclick="typeNext()" style="display:none">Next →</button>
+    </div>
+  </div>
+</div>
+
+<div class="score">
+  <span><span class="dot-green"></span> Correct: <strong id="knownCount">0</strong></span>
+  <span><span class="dot-red"></span> Review: <strong id="reviewCount">0</strong></span>
+</div>
+
+<div class="streak-bar" id="streakBar" style="display:none">
+  <span class="streak-fire">🔥</span> Streak: <strong id="streakCount">0</strong>
+</div>
+
+<div class="keyboard-hint" id="keyHint">Space = flip &nbsp;|&nbsp; ← → = mark &nbsp;|&nbsp; ↑ ↓ = prev / next</div>
+
+<div class="done-screen" id="doneScreen" style="display:none">
+  <h2>Session Complete!</h2>
+  <div class="stats" id="doneStats"></div>
+  <button onclick="resetDeck()">Go Again</button>
+</div>
+
+<script>
+const ALL_CARDS = [
+  {hanzi:"我",pinyin:"wǒ",en:"I / me",cat:"People & Pronouns"},
+  {hanzi:"你",pinyin:"nǐ",en:"you",cat:"People & Pronouns"},
+  {hanzi:"他",pinyin:"tā",en:"he / him",cat:"People & Pronouns"},
+  {hanzi:"她",pinyin:"tā",en:"she / her",cat:"People & Pronouns"},
+  {hanzi:"我们",pinyin:"wǒ men",en:"we / us",cat:"People & Pronouns"},
+  {hanzi:"人",pinyin:"rén",en:"person",cat:"People & Pronouns"},
+  {hanzi:"朋友",pinyin:"péng you",en:"friend",cat:"People & Pronouns"},
+  {hanzi:"先生",pinyin:"xiān sheng",en:"Mr.",cat:"People & Pronouns"},
+  {hanzi:"小姐",pinyin:"xiǎo jiě",en:"Miss",cat:"People & Pronouns"},
+  {hanzi:"老师",pinyin:"lǎo shī",en:"teacher",cat:"People & Pronouns"},
+  {hanzi:"学生",pinyin:"xué shēng",en:"student",cat:"People & Pronouns"},
+  {hanzi:"医生",pinyin:"yī shēng",en:"doctor",cat:"People & Pronouns"},
+  {hanzi:"爸爸",pinyin:"bà ba",en:"dad",cat:"People & Pronouns"},
+  {hanzi:"妈妈",pinyin:"mā ma",en:"mum",cat:"People & Pronouns"},
+  {hanzi:"儿子",pinyin:"ér zi",en:"son",cat:"People & Pronouns"},
+  {hanzi:"女儿",pinyin:"nǚ ér",en:"daughter",cat:"People & Pronouns"},
+  {hanzi:"同学",pinyin:"tóng xué",en:"classmate",cat:"People & Pronouns"},
+  {hanzi:"米饭",pinyin:"mǐ fàn",en:"rice",cat:"Food & Drinks"},
+  {hanzi:"菜",pinyin:"cài",en:"dish / food",cat:"Food & Drinks"},
+  {hanzi:"水果",pinyin:"shuǐ guǒ",en:"fruit",cat:"Food & Drinks"},
+  {hanzi:"苹果",pinyin:"píng guǒ",en:"apple",cat:"Food & Drinks"},
+  {hanzi:"茶",pinyin:"chá",en:"tea",cat:"Food & Drinks"},
+  {hanzi:"水",pinyin:"shuǐ",en:"water",cat:"Food & Drinks"},
+  {hanzi:"杯子",pinyin:"bēi zi",en:"cup",cat:"Food & Drinks"},
+  {hanzi:"吃",pinyin:"chī",en:"eat",cat:"Food & Drinks"},
+  {hanzi:"喝",pinyin:"hē",en:"drink",cat:"Food & Drinks"},
+  {hanzi:"家",pinyin:"jiā",en:"home",cat:"Places & Locations"},
+  {hanzi:"学校",pinyin:"xué xiào",en:"school",cat:"Places & Locations"},
+  {hanzi:"医院",pinyin:"yī yuàn",en:"hospital",cat:"Places & Locations"},
+  {hanzi:"商店",pinyin:"shāng diàn",en:"shop",cat:"Places & Locations"},
+  {hanzi:"饭馆",pinyin:"fàn guǎn",en:"restaurant",cat:"Places & Locations"},
+  {hanzi:"北京",pinyin:"běi jīng",en:"Beijing",cat:"Places & Locations"},
+  {hanzi:"中国",pinyin:"zhōng guó",en:"China",cat:"Places & Locations"},
+  {hanzi:"上",pinyin:"shàng",en:"up / above",cat:"Places & Locations"},
+  {hanzi:"下",pinyin:"xià",en:"down / below",cat:"Places & Locations"},
+  {hanzi:"里",pinyin:"lǐ",en:"inside",cat:"Places & Locations"},
+  {hanzi:"前面",pinyin:"qián mian",en:"in front",cat:"Places & Locations"},
+  {hanzi:"后面",pinyin:"hòu mian",en:"behind",cat:"Places & Locations"},
+  {hanzi:"这",pinyin:"zhè",en:"this",cat:"Places & Locations"},
+  {hanzi:"那",pinyin:"nà",en:"that",cat:"Places & Locations"},
+  {hanzi:"哪",pinyin:"nǎ",en:"which",cat:"Places & Locations"},
+  {hanzi:"今天",pinyin:"jīn tiān",en:"today",cat:"Time & Date"},
+  {hanzi:"明天",pinyin:"míng tiān",en:"tomorrow",cat:"Time & Date"},
+  {hanzi:"昨天",pinyin:"zuó tiān",en:"yesterday",cat:"Time & Date"},
+  {hanzi:"现在",pinyin:"xiàn zài",en:"now",cat:"Time & Date"},
+  {hanzi:"上午",pinyin:"shàng wǔ",en:"morning",cat:"Time & Date"},
+  {hanzi:"下午",pinyin:"xià wǔ",en:"afternoon",cat:"Time & Date"},
+  {hanzi:"中午",pinyin:"zhōng wǔ",en:"noon",cat:"Time & Date"},
+  {hanzi:"星期",pinyin:"xīng qī",en:"week",cat:"Time & Date"},
+  {hanzi:"月",pinyin:"yuè",en:"month",cat:"Time & Date"},
+  {hanzi:"日",pinyin:"rì",en:"day",cat:"Time & Date"},
+  {hanzi:"年",pinyin:"nián",en:"year",cat:"Time & Date"},
+  {hanzi:"时候",pinyin:"shí hou",en:"time",cat:"Time & Date"},
+  {hanzi:"分钟",pinyin:"fēn zhōng",en:"minute",cat:"Time & Date"},
+  {hanzi:"点",pinyin:"diǎn",en:"o'clock",cat:"Time & Date"},
+  {hanzi:"零",pinyin:"líng",en:"0",cat:"Numbers"},
+  {hanzi:"一",pinyin:"yī",en:"1",cat:"Numbers"},
+  {hanzi:"二",pinyin:"èr",en:"2",cat:"Numbers"},
+  {hanzi:"三",pinyin:"sān",en:"3",cat:"Numbers"},
+  {hanzi:"四",pinyin:"sì",en:"4",cat:"Numbers"},
+  {hanzi:"五",pinyin:"wǔ",en:"5",cat:"Numbers"},
+  {hanzi:"六",pinyin:"liù",en:"6",cat:"Numbers"},
+  {hanzi:"七",pinyin:"qī",en:"7",cat:"Numbers"},
+  {hanzi:"八",pinyin:"bā",en:"8",cat:"Numbers"},
+  {hanzi:"九",pinyin:"jiǔ",en:"9",cat:"Numbers"},
+  {hanzi:"十",pinyin:"shí",en:"10",cat:"Numbers"},
+  {hanzi:"几",pinyin:"jǐ",en:"how many (small number)",cat:"Numbers"},
+  {hanzi:"多少",pinyin:"duō shao",en:"how many / how much",cat:"Numbers"},
+  {hanzi:"看",pinyin:"kàn",en:"watch / read",cat:"Daily Activities & Verbs"},
+  {hanzi:"看见",pinyin:"kàn jiàn",en:"see",cat:"Daily Activities & Verbs"},
+  {hanzi:"听",pinyin:"tīng",en:"listen",cat:"Daily Activities & Verbs"},
+  {hanzi:"说话",pinyin:"shuō huà",en:"speak",cat:"Daily Activities & Verbs"},
+  {hanzi:"读",pinyin:"dú",en:"read",cat:"Daily Activities & Verbs"},
+  {hanzi:"写",pinyin:"xiě",en:"write",cat:"Daily Activities & Verbs"},
+  {hanzi:"学习",pinyin:"xué xí",en:"study",cat:"Daily Activities & Verbs"},
+  {hanzi:"工作",pinyin:"gōng zuò",en:"work",cat:"Daily Activities & Verbs"},
+  {hanzi:"买",pinyin:"mǎi",en:"buy",cat:"Daily Activities & Verbs"},
+  {hanzi:"开",pinyin:"kāi",en:"open / drive",cat:"Daily Activities & Verbs"},
+  {hanzi:"回",pinyin:"huí",en:"return",cat:"Daily Activities & Verbs"},
+  {hanzi:"来",pinyin:"lái",en:"come",cat:"Daily Activities & Verbs"},
+  {hanzi:"去",pinyin:"qù",en:"go",cat:"Daily Activities & Verbs"},
+  {hanzi:"坐",pinyin:"zuò",en:"sit",cat:"Daily Activities & Verbs"},
+  {hanzi:"睡觉",pinyin:"shuì jiào",en:"sleep",cat:"Daily Activities & Verbs"},
+  {hanzi:"打电话",pinyin:"dǎ diàn huà",en:"make a phone call",cat:"Daily Activities & Verbs"},
+  {hanzi:"认识",pinyin:"rèn shi",en:"know someone",cat:"Daily Activities & Verbs"},
+  {hanzi:"爱",pinyin:"ài",en:"love",cat:"Feelings & Opinions"},
+  {hanzi:"喜欢",pinyin:"xǐ huān",en:"like",cat:"Feelings & Opinions"},
+  {hanzi:"高兴",pinyin:"gāo xìng",en:"happy",cat:"Feelings & Opinions"},
+  {hanzi:"热",pinyin:"rè",en:"hot",cat:"Feelings & Opinions"},
+  {hanzi:"冷",pinyin:"lěng",en:"cold",cat:"Feelings & Opinions"},
+  {hanzi:"漂亮",pinyin:"piào liang",en:"beautiful",cat:"Feelings & Opinions"},
+  {hanzi:"大",pinyin:"dà",en:"big",cat:"Feelings & Opinions"},
+  {hanzi:"小",pinyin:"xiǎo",en:"small",cat:"Feelings & Opinions"},
+  {hanzi:"什么",pinyin:"shén me",en:"what",cat:"Question Words"},
+  {hanzi:"谁",pinyin:"shéi",en:"who",cat:"Question Words"},
+  {hanzi:"哪",pinyin:"nǎ",en:"which",cat:"Question Words"},
+  {hanzi:"怎么",pinyin:"zěn me",en:"how",cat:"Question Words"},
+  {hanzi:"怎么样",pinyin:"zěn me yàng",en:"how about",cat:"Question Words"},
+  {hanzi:"为什么",pinyin:"wèi shén me",en:"why",cat:"Question Words"},
+  {hanzi:"钱",pinyin:"qián",en:"money",cat:"Shopping & Money"},
+  {hanzi:"块",pinyin:"kuài",en:"yuan (measure word for money)",cat:"Shopping & Money"},
+  {hanzi:"东西",pinyin:"dōng xi",en:"thing",cat:"Shopping & Money"},
+  {hanzi:"个",pinyin:"gè",en:"general measure word",cat:"Shopping & Money"},
+  {hanzi:"本",pinyin:"běn",en:"measure word for books",cat:"Shopping & Money"},
+  {hanzi:"些",pinyin:"xiē",en:"some",cat:"Shopping & Money"},
+  {hanzi:"是",pinyin:"shì",en:"to be",cat:"Conversation Words"},
+  {hanzi:"有",pinyin:"yǒu",en:"have",cat:"Conversation Words"},
+  {hanzi:"没有",pinyin:"méi yǒu",en:"not have",cat:"Conversation Words"},
+  {hanzi:"在",pinyin:"zài",en:"at / in",cat:"Conversation Words"},
+  {hanzi:"的",pinyin:"de",en:"possessive particle",cat:"Conversation Words"},
+  {hanzi:"和",pinyin:"hé",en:"and",cat:"Conversation Words"},
+  {hanzi:"都",pinyin:"dōu",en:"all",cat:"Conversation Words"},
+  {hanzi:"很",pinyin:"hěn",en:"very",cat:"Conversation Words"},
+  {hanzi:"太",pinyin:"tài",en:"too / very",cat:"Conversation Words"},
+  {hanzi:"请",pinyin:"qǐng",en:"please",cat:"Conversation Words"},
+  {hanzi:"谢谢",pinyin:"xiè xie",en:"thank you",cat:"Conversation Words"},
+  {hanzi:"对不起",pinyin:"duì bu qǐ",en:"sorry",cat:"Conversation Words"},
+  {hanzi:"不客气",pinyin:"bú kè qi",en:"you're welcome",cat:"Conversation Words"},
+  {hanzi:"再见",pinyin:"zài jiàn",en:"goodbye",cat:"Conversation Words"},
+  {hanzi:"呢",pinyin:"ne",en:"question particle",cat:"Conversation Words"},
+  {hanzi:"吗",pinyin:"ma",en:"question particle",cat:"Conversation Words"},
+  {hanzi:"吧",pinyin:"ba",en:"suggestion particle",cat:"Conversation Words"},
+  {hanzi:"狗",pinyin:"gǒu",en:"dog",cat:"Animals"},
+  {hanzi:"猫",pinyin:"māo",en:"cat",cat:"Animals"},
+  {hanzi:"出租车",pinyin:"chū zū chē",en:"taxi",cat:"Transportation"},
+  {hanzi:"飞机",pinyin:"fēi jī",en:"airplane",cat:"Transportation"},
+  {hanzi:"火车站",pinyin:"huǒ chē zhàn",en:"train station",cat:"Transportation"},
+  {hanzi:"书",pinyin:"shū",en:"book",cat:"Objects"},
+  {hanzi:"电脑",pinyin:"diàn nǎo",en:"computer",cat:"Objects"},
+  {hanzi:"电视",pinyin:"diàn shì",en:"TV",cat:"Objects"},
+  {hanzi:"衣服",pinyin:"yī fu",en:"clothes",cat:"Objects"},
+  {hanzi:"椅子",pinyin:"yǐ zi",en:"chair",cat:"Objects"},
+  {hanzi:"桌子",pinyin:"zhuō zi",en:"table",cat:"Objects"},
+  {hanzi:"字",pinyin:"zì",en:"character",cat:"Objects"},
+];
+
+// --- State ---
+let deck = [...ALL_CARDS];
+let idx = 0;
+let direction = 'zh';
+let mode = 'flip'; // 'flip' or 'type'
+let known = new Set();
+let review = new Set();
+let streak = 0;
+let typeAnswered = false;
+
+// --- Category dropdown ---
+const cats = [...new Set(ALL_CARDS.map(c => c.cat))];
+const sel = document.getElementById('categorySelect');
+cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+sel.addEventListener('change', () => { filterDeck(); });
+
+// --- Normalisation helpers for matching typed answers ---
+const TONE_MAP = {
+  'ā':'a','á':'a','ǎ':'a','à':'a',
+  'ē':'e','é':'e','ě':'e','è':'e',
+  'ī':'i','í':'i','ǐ':'i','ì':'i',
+  'ō':'o','ó':'o','ǒ':'o','ò':'o',
+  'ū':'u','ú':'u','ǔ':'u','ù':'u',
+  'ǖ':'v','ǘ':'v','ǚ':'v','ǜ':'v','ü':'v',
+};
+
+function stripTones(s) {
+  return s.split('').map(ch => TONE_MAP[ch] || ch).join('');
+}
+
+function normalize(s) {
+  return s.toLowerCase().trim().replace(/[\s\-\/]+/g, ' ').replace(/[.,!?;:'"()]/g, '');
+}
+
+function fuzzyMatch(typed, answers) {
+  const t = normalize(typed);
+  if (!t) return false;
+  for (const ans of answers) {
+    const a = normalize(ans);
+    if (t === a) return true;
+    // For pinyin: also match without tones
+    if (stripTones(t) === stripTones(a)) return true;
+    // Match any part of "x / y" style answers
+    const parts = a.split('/').map(p => p.trim());
+    for (const p of parts) {
+      if (t === p || stripTones(t) === stripTones(p)) return true;
+    }
+  }
+  return false;
+}
+
+function getAcceptableAnswers(card) {
+  if (direction === 'zh') {
+    // Prompt is Chinese → user types English meaning or pinyin
+    const answers = [card.en, card.pinyin];
+    // Also add individual parts for compound answers
+    card.en.split('/').forEach(p => answers.push(p.trim()));
+    return answers;
+  } else {
+    // Prompt is English → user types pinyin or hanzi
+    return [card.pinyin, card.hanzi];
+  }
+}
+
+// --- Mode switching ---
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  document.getElementById('flipMode').style.display = m === 'flip' ? '' : 'none';
+  document.getElementById('typeMode').style.display = m === 'type' ? '' : 'none';
+  document.getElementById('streakBar').style.display = m === 'type' ? '' : 'none';
+  document.getElementById('keyHint').innerHTML = m === 'flip'
+    ? 'Space = flip &nbsp;|&nbsp; ← → = mark &nbsp;|&nbsp; ↑ ↓ = prev / next'
+    : 'Enter = check / next &nbsp;|&nbsp; Type pinyin without tones — they\'ll still match';
+  updateUI();
+}
+
+// --- Core ---
+function filterDeck() {
+  const cat = sel.value;
+  deck = cat === 'all' ? [...ALL_CARDS] : ALL_CARDS.filter(c => c.cat === cat);
+  idx = 0; known.clear(); review.clear(); streak = 0; updateUI();
+}
+
+function shuffleDeck() {
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  idx = 0; known.clear(); review.clear(); streak = 0; updateUI();
+}
+
+function resetDeck() {
+  filterDeck();
+  document.getElementById('doneScreen').style.display = 'none';
+  document.getElementById('flipMode').style.display = mode === 'flip' ? '' : 'none';
+  document.getElementById('typeMode').style.display = mode === 'type' ? '' : 'none';
+}
+
+function setDirection(dir) {
+  direction = dir;
+  document.querySelectorAll('.dir-btn').forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+  updateUI();
+}
+
+function flipCard() { document.getElementById('card').classList.toggle('flipped'); }
+
+function renderCard() {
+  const c = deck[idx];
+
+  // Flip mode
+  const front = document.getElementById('frontFace');
+  const back = document.getElementById('backFace');
+  if (direction === 'zh') {
+    front.innerHTML = `<div class="card-category">${c.cat}</div><div class="hanzi">${c.hanzi}</div><div class="hint">tap to reveal</div>`;
+    back.innerHTML = `<div class="card-category" style="color:rgba(255,255,255,0.4)">${c.cat}</div><div class="hanzi-back">${c.hanzi}</div><div class="pinyin">${c.pinyin}</div><div class="meaning">${c.en}</div>`;
+  } else {
+    front.innerHTML = `<div class="card-category">${c.cat}</div><div class="english-front">${c.en}</div><div class="hint">tap to reveal</div>`;
+    back.innerHTML = `<div class="card-category" style="color:rgba(255,255,255,0.4)">${c.cat}</div><div class="hanzi-back">${c.hanzi}</div><div class="pinyin">${c.pinyin}</div><div class="meaning">${c.en}</div>`;
+  }
+  document.getElementById('card').classList.remove('flipped');
+
+  // Type mode
+  document.getElementById('typeCat').textContent = c.cat;
+  if (direction === 'zh') {
+    document.getElementById('typePrompt').innerHTML = `<div class="type-prompt">${c.hanzi}</div>`;
+    document.getElementById('typeSub').textContent = 'Type the English meaning or pinyin';
+  } else {
+    document.getElementById('typePrompt').innerHTML = `<div class="type-prompt-en">${c.en}</div>`;
+    document.getElementById('typeSub').textContent = 'Type the pinyin or Chinese character';
+  }
+
+  // Reset typing state
+  const inp = document.getElementById('typeInput');
+  inp.value = '';
+  inp.className = 'type-input';
+  inp.disabled = false;
+  document.getElementById('typeCheckBtn').style.display = '';
+  document.getElementById('typeCheckBtn').disabled = false;
+  document.getElementById('typeNextBtn').style.display = 'none';
+  document.getElementById('typeFeedback').className = 'type-feedback';
+  typeAnswered = false;
+
+  if (mode === 'type') setTimeout(() => inp.focus(), 50);
+}
+
+function updateUI() {
+  if (deck.length === 0) return;
+  if (idx >= deck.length) idx = deck.length - 1;
+  renderCard();
+  document.getElementById('progressFill').style.width = `${((idx + 1) / deck.length) * 100}%`;
+  document.getElementById('progressText').textContent = `${idx + 1} / ${deck.length}`;
+  document.getElementById('knownCount').textContent = known.size;
+  document.getElementById('reviewCount').textContent = review.size;
+  document.getElementById('streakCount').textContent = streak;
+}
+
+function nextCard() {
+  if (idx < deck.length - 1) { idx++; updateUI(); }
+}
+
+function prevCard() {
+  if (idx > 0) { idx--; updateUI(); }
+}
+
+function markCard(isKnown) {
+  const key = deck[idx].hanzi;
+  if (isKnown) { known.add(key); review.delete(key); }
+  else { review.add(key); known.delete(key); }
+  document.getElementById('knownCount').textContent = known.size;
+  document.getElementById('reviewCount').textContent = review.size;
+
+  if (idx < deck.length - 1) { idx++; updateUI(); }
+  else { showDone(); }
+}
+
+// --- Typing ---
+function checkTyping() {
+  if (typeAnswered) return;
+  const inp = document.getElementById('typeInput');
+  const card = deck[idx];
+  const typed = inp.value;
+  const answers = getAcceptableAnswers(card);
+  const isCorrect = fuzzyMatch(typed, answers);
+
+  typeAnswered = true;
+  inp.disabled = true;
+  inp.className = 'type-input ' + (isCorrect ? 'correct' : 'incorrect');
+  document.getElementById('typeCheckBtn').style.display = 'none';
+  document.getElementById('typeNextBtn').style.display = '';
+
+  const fb = document.getElementById('typeFeedback');
+  fb.className = 'type-feedback show ' + (isCorrect ? 'correct' : 'incorrect');
+  document.getElementById('fbIcon').textContent = isCorrect ? '✓  Correct!' : '✗  Not quite';
+
+  // Always show the full answer
+  document.getElementById('fbAnswer').innerHTML =
+    `<span class="fb-hanzi">${card.hanzi}</span><br>` +
+    `<span class="fb-pinyin">${card.pinyin}</span><br>` +
+    `<span class="fb-en">${card.en}</span>`;
+
+  const key = card.hanzi;
+  if (isCorrect) {
+    known.add(key); review.delete(key);
+    streak++;
+  } else {
+    review.add(key); known.delete(key);
+    streak = 0;
+  }
+  document.getElementById('knownCount').textContent = known.size;
+  document.getElementById('reviewCount').textContent = review.size;
+  document.getElementById('streakCount').textContent = streak;
+
+  setTimeout(() => document.getElementById('typeNextBtn').focus(), 50);
+}
+
+function typeNext() {
+  if (idx < deck.length - 1) { idx++; updateUI(); }
+  else { showDone(); }
+}
+
+function skipTyping() {
+  if (idx < deck.length - 1) { idx++; updateUI(); }
+  else { showDone(); }
+}
+
+function showDone() {
+  document.getElementById('flipMode').style.display = 'none';
+  document.getElementById('typeMode').style.display = 'none';
+  const ds = document.getElementById('doneScreen');
+  ds.style.display = '';
+  const total = deck.length;
+  const pct = total > 0 ? Math.round((known.size / total) * 100) : 0;
+  document.getElementById('doneStats').innerHTML =
+    `You got <strong style="color:#2ecc71">${known.size}</strong> correct and <strong style="color:#e63946">${review.size}</strong> to review out of <strong>${total}</strong> cards.<br>` +
+    `<span style="font-size:2rem;margin-top:8px;display:inline-block">${pct >= 90 ? '🏆' : pct >= 70 ? '👏' : pct >= 50 ? '💪' : '📚'}</span> ${pct}% accuracy`;
+}
+
+// --- Keyboard ---
+document.addEventListener('keydown', e => {
+  if (mode === 'flip') {
+    if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+    if (e.code === 'ArrowRight') { e.preventDefault(); markCard(true); }
+    if (e.code === 'ArrowLeft') { e.preventDefault(); markCard(false); }
+    if (e.code === 'ArrowDown') { e.preventDefault(); nextCard(); }
+    if (e.code === 'ArrowUp') { e.preventDefault(); prevCard(); }
+  } else if (mode === 'type') {
+    if (e.code === 'Enter') {
+      e.preventDefault();
+      if (!typeAnswered) checkTyping();
+      else typeNext();
+    }
+  }
+});
+
+// Also focus input when typing mode is active and user starts typing
+document.addEventListener('keypress', e => {
+  if (mode === 'type' && !typeAnswered && document.activeElement !== document.getElementById('typeInput')) {
+    const inp = document.getElementById('typeInput');
+    inp.focus();
+  }
+});
+
+updateUI();
+</script>
+</body>
+</html>
